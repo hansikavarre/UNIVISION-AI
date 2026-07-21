@@ -1,0 +1,101 @@
+# Student Service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: student-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: student-service
+  template:
+    metadata:
+      labels:
+        app: student-service
+    spec:
+      containers:
+      - name: student-service
+        image: student-service:v1
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 5000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: student-service
+spec:
+  selector:
+    app: student-service
+  ports:
+  - port: 5000
+    targetPort: 5000
+  type: NodePort
+---
+# Canteen Service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: canteen-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: canteen-service
+  template:
+    metadata:
+      labels:
+        app: canteen-service
+    spec:
+      containers:
+      - name: canteen-service
+        image: canteen-service:v1
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 5001
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: canteen-service
+spec:
+  selector:
+    app: canteen-service
+  ports:
+  - port: 5001
+    targetPort: 5001
+  type: NodePort
+---
+# Notification Service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notification-service
+  template:
+    metadata:
+      labels:
+        app: notification-service
+    spec:
+      containers:
+      - name: notification-service
+        image: notification-service:v1
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 5002
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+spec:
+  selector:
+    app: notification-service
+  ports:
+  - port: 5002
+    targetPort: 5002
+  type: NodePort
