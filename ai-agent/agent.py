@@ -132,22 +132,22 @@ def analyze_pod(pod_name, cpu, memory):
     issues = []
     status = "HEALTHY"
 
-    if cpu > 80:
+    if cpu > 0.05:
         issues.append(f"CRITICAL: CPU very high ({cpu:.1f}%)")
         status = "CRITICAL"
-    elif cpu > 50:
+    elif cpu > 0.03:
         issues.append(f"WARNING: CPU moderate ({cpu:.1f}%)")
         if status != "CRITICAL":
             status = "WARNING"
 
-    if memory > 100:
+    if memory > 30:
         issues.append(f"CRITICAL: Memory very high ({memory:.1f}MB)")
         status = "CRITICAL"
-    elif memory > 70:
+    elif memory > 27:
         issues.append(f"WARNING: Memory moderate ({memory:.1f}MB)")
         if status != "CRITICAL":
             status = "WARNING"
-
+            
     if status == "CRITICAL":
         recommendation = f"Immediately restart {pod_name}!"
     elif status == "WARNING":
