@@ -1,0 +1,22 @@
+def adjust_scaling_for_schedule(config):
+    mode = get_current_mode(config)
+    targets = config["replica_targets"]
+    services = config["services"]
+
+    if mode == "night":
+        for svc in POD_NAMES:
+            scale_deployment(svc, targets["night"])
+        print(f"🌙 Night mode active — all services scaled to {targets['night']}")
+
+    elif mode == "lunch":
+        scale_deployment(services["lunch_scale_target"], targets["peak"])
+        print(f"🍽️ Lunch mode — {services['lunch_scale_target']} pre-scaled to {targets['peak']}")
+
+    elif mode == "exam":
+        scale_deployment(services["exam_scale_target"], targets["peak"])
+        print(f"📝 Exam mode — {services['exam_scale_target']} pre-scaled to {targets['peak']}")
+
+    else:
+        for svc in POD_NAMES:
+            scale_deployment(svc, targets["normal"])
+        print(f"🕒 Normal mode — all services at {targets['normal']} replica(s)")

@@ -11,7 +11,6 @@ from sklearn.linear_model import LinearRegression
 
 PROMETHEUS_URL = "http://localhost:9090"
 
-# --- Twilio / WhatsApp config ---
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN")
 TWILIO_WHATSAPP_FROM = "whatsapp:+14155238886"
@@ -29,7 +28,6 @@ ALERT_COOLDOWN_SECONDS = 300
 last_restart_time = {}
 RESTART_COOLDOWN_SECONDS = 300
 
-# --- Predictive AI config ---
 history_length = 10
 POD_NAMES = ["student-service", "canteen-service", "notification-service"]
 cpu_history = {pod: deque(maxlen=history_length) for pod in POD_NAMES}
@@ -37,6 +35,14 @@ memory_history = {pod: deque(maxlen=history_length) for pod in POD_NAMES}
 
 PREDICTION_CPU_THRESHOLD = 80
 PREDICTION_MEMORY_THRESHOLD = 100
+
+def load_schedule_config(path="schedule_config.json"):
+    with open(path, "r") as f:
+        return json.load(f)
+
+schedule_config = load_schedule_config()
+last_schedule_check = 0
+SCHEDULE_CHECK_INTERVAL = 300
 
 
 def predict_next_value(history):
@@ -147,7 +153,7 @@ def analyze_pod(pod_name, cpu, memory):
         issues.append(f"WARNING: Memory moderate ({memory:.1f}MB)")
         if status != "CRITICAL":
             status = "WARNING"
-            
+
     if status == "CRITICAL":
         recommendation = f"Immediately restart {pod_name}!"
     elif status == "WARNING":
@@ -192,7 +198,69 @@ def calculate_health_score(results):
     return int((healthy / total) * 100)
 
 
+def get_current_mode(config):
+    now = datetime.now()
+    current_time = now.time()
+
+    def in_range(start_str, end_str):
+        start = datetime.strptime(start_str, "%H:%M").time()
+        end = datetime.strptime(end_str, "%H:%M").time()
+        if start <= end:
+            return start <= current_time <= end
+        else:
+            return current_time >= start or current_time <= end
+
+    exam = config["exam_period"]
+    exam_start = datetime.strptime(exam["start_date"], "%Y-%m-%d").date()
+    exam_end = datetime.strptime(exam["end_date"], "%Y-%m-%d").date()
+    if exam_start <= now.date() <= exam_end:
+        return "exam"
+
+    if in_range(config["night_start"], config["night_end"]):
+        return "night"
+
+    if in_range(config["lunch_start"], config["lunch_end"]):
+        return "lunch"
+
+    return "normal"
+
+
+def scale_deployment(service_name, replicas):
+    try:
+        subprocess.run(
+            ["kubectl", "scale", f"deployment/{service_name}", f"--replicas={replicas}"],
+            check=True, capture_output=True, text=True, timeout=30
+        )
+    except Exception as e:
+        print(f"   ❌ Scaling error for {service_name}: {e}")
+
+
+def adjust_scaling_for_schedule(config):
+    mode = get_current_mode(config)
+    targets = config["replica_targets"]
+    services = config["services"]
+
+    if mode == "night":
+        for svc in POD_NAMES:
+            scale_deployment(svc, targets["night"])
+        print(f"🌙 Night mode active — all services scaled to {targets['night']}")
+
+    elif mode == "lunch":
+        scale_deployment(services["lunch_scale_target"], targets["peak"])
+        print(f"🍽️ Lunch mode — {services['lunch_scale_target']} pre-scaled to {targets['peak']}")
+
+    elif mode == "exam":
+        scale_deployment(services["exam_scale_target"], targets["peak"])
+        print(f"📝 Exam mode — {services['exam_scale_target']} pre-scaled to {targets['peak']}")
+
+    else:
+        for svc in POD_NAMES:
+            scale_deployment(svc, targets["normal"])
+        print(f"🕒 Normal mode — all services at {targets['normal']} replica(s)")
+
+
 def run_ai_agent():
+    global last_schedule_check
     pods = POD_NAMES
 
     print("=" * 60)
@@ -250,6 +318,10 @@ def run_ai_agent():
 
         health_score = calculate_health_score(all_results)
         print(f"\n🏥 University Health Score: {health_score}/100")
+
+        if time.time() - last_schedule_check >= SCHEDULE_CHECK_INTERVAL:
+            adjust_scaling_for_schedule(schedule_config)
+            last_schedule_check = time.time()
 
         for result in all_results:
             if result["status"] == "CRITICAL":

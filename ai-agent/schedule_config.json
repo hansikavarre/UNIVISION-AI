@@ -1,0 +1,19 @@
+{
+  "lunch_start": "12:00",
+  "lunch_end": "14:00",
+  "night_start": "22:00",
+  "night_end": "06:00",
+  "exam_period": {
+    "start_date": "2026-08-10",
+    "end_date": "2026-08-20"
+  },
+  "replica_targets": {
+    "normal": 1,
+    "peak": 3,
+    "night": 1
+  },
+  "services": {
+    "lunch_scale_target": "canteen-service",
+    "exam_scale_target": "student-service"
+  }
+}
